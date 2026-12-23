@@ -202,7 +202,9 @@ ECAL::ECAL() :
     fMPPCEnergyBin{this, {}},
     fMPPCEfficiency{this, {}},
     // 0.1(epoxy)+0.1(cathode),window change  from epoxy to epoxy&silicon Pixels, may change name "window" later
-    fWaveformIntegralTime{this, fScintillationTimeConstant1 * 7} {
+    fWaveformIntegralTime{this, fScintillationTimeConstant1 * 7},
+    fGammaCalibrationFactors{this, {}},
+    fEplusCalibrationFactors{this, {}} {
     fScintillationEnergyBin = {3.300891_eV, 3.394291_eV, 3.459551_eV, 3.515883_eV, 3.557591_eV, 3.591915_eV,
                                3.622042_eV, 3.644458_eV, 3.678815_eV, 3.690132_eV, 3.715531_eV, 3.728362_eV,
                                3.747776_eV, 3.768708_eV, 3.787216_eV, 3.80725_eV, 3.820723_eV, 3.847958_eV,
@@ -221,6 +223,81 @@ ECAL::ECAL() :
     fMPPCPixelSizeSet = {3_mm, 3_mm, 3_mm, 3_mm, 3_mm, 3_mm, 3_mm, 3_mm, 3_mm, 3_mm};
     fMPPCEnergyBin = {1.771068_eV, 2.101763_eV, 2.478823_eV, 2.66882_eV, 2.756137_eV, 2.849362_eV, 2.949113_eV, 3.02425_eV, 3.099632_eV, 3.178868_eV, 3.3981_eV, 3.649811_eV, 3.877416_eV, 4.128759_eV, 4.348776_eV};
     fMPPCEfficiency = {0.26319, 0.395706, 0.503681, 0.525767, 0.555215, 0.570552, 0.597546, 0.59816, 0.599387, 0.593252, 0.521472, 0.466258, 0.458896, 0.408589, 0.196933};
+    // 15X0 (default baseline)
+    fGammaCalibrationFactors = {
+        {0.008616379, {1.006159, -0.0657473}},
+        {0.006234402, {1.006159, -0.0657473}},
+        {0.007005732, {1.006159, -0.0657473}},
+        {0.007315685, {1.006159, -0.0657473}},
+        {0.007907911, {1.006159, -0.0657473}},
+        {0.007891944, {1.006159, -0.0657473}},
+        {0.008279278, {1.006159, -0.0657473}},
+        {0.008239263, {1.006159, -0.0657473}},
+        {0.008168921, {1.006159, -0.0657473}},
+        {0.008198427, {1.006159, -0.0657473}},
+    };
+    fEplusCalibrationFactors = {
+        {0.008199221, {1.054402, -1.000964}},
+        {0.005932178, {1.054402, -1.000964}},
+        {0.006839211, {1.054402, -1.000964}},
+        {0.007088258, {1.054402, -1.000964}},
+        {0.007548416, {1.054402, -1.000964}},
+        {0.007818886, {1.054402, -1.000964}},
+        {0.007895189, {1.054402, -1.000964}},
+        {0.007954554, {1.054402, -1.000964}},
+        {0.007858511, {1.054402, -1.000964}},
+        {0.00794018, {1.054402, -1.000964}},
+    };
+    // 10X0
+    // fGammaCalibrationFactors = {
+    //     {0.007099274, {1.092405, -2.720044}},
+    //     {0.004196317, {1.092405, -2.720044}},
+    //     {0.004810289, {1.092405, -2.720044}},
+    //     {0.004973412, {1.092405, -2.720044}},
+    //     {0.005474893, {1.092405, -2.720044}},
+    //     {0.005435845, {1.092405, -2.720044}},
+    //     {0.005714323, {1.092405, -2.720044}},
+    //     {0.005575075, {1.092405, -2.720044}},
+    //     {0.005717494, {1.092405, -2.720044}},
+    //     {0.00578349, {1.092405, -2.720044}},
+    // };
+    // fEplusCalibrationFactors = {
+    //     {0.006741987, {1.134397, -3.660865}},
+    //     {0.004070066, {1.134397, -3.660865}},
+    //     {0.00467928, {1.134397, -3.660865}},
+    //     {0.004823309, {1.134397, -3.660865}},
+    //     {0.005223985, {1.134397, -3.660865}},
+    //     {0.005407067, {1.134397, -3.660865}},
+    //     {0.005447736, {1.134397, -3.660865}},
+    //     {0.005520118, {1.134397, -3.660865}},
+    //     {0.005372196, {1.134397, -3.660865}},
+    //     {0.005461143, {1.134397, -3.660865}},
+    // };
+    // 8X0
+    // fGammaCalibrationFactors = {
+    //     {0.01325209, {1.104619, -5.236363}},
+    //     {0.005004898, {1.104619, -5.236363}},
+    //     {0.005987897, {1.104619, -5.236363}},
+    //     {0.006258405, {1.104619, -5.236363}},
+    //     {0.006771947, {1.104619, -5.236363}},
+    //     {0.006822709, {1.104619, -5.236363}},
+    //     {0.007036474, {1.104619, -5.236363}},
+    //     {0.007161586, {1.104619, -5.236363}},
+    //     {0.006967165, {1.104619, -5.236363}},
+    //     {0.00719774, {1.104619, -5.236363}},
+    // };
+    // fEplusCalibrationFactors = {
+    //     {0.01168208, {1.189531, -5.640087}},
+    //     {0.004980918, {1.189531, -5.640087}},
+    //     {0.005715503, {1.189531, -5.640087}},
+    //     {0.006020859, {1.189531, -5.640087}},
+    //     {0.006396715, {1.189531, -5.640087}},
+    //     {0.006498983, {1.189531, -5.640087}},
+    //     {0.006680543, {1.189531, -5.640087}},
+    //     {0.006586284, {1.189531, -5.640087}},
+    //     {0.006714695, {1.189531, -5.640087}},
+    //     {0.006585703, {1.189531, -5.640087}},
+    // };
 }
 
 auto ECAL::CalculateArrayInformation() const -> ArrayInformation {
@@ -417,6 +494,8 @@ auto ECAL::ImportAllValue(const YAML::Node& node) -> void {
     ImportValue(node, fMPPCEnergyBin, "MPPCEnergyBin");
     ImportValue(node, fMPPCEfficiency, "MPPCEfficiency");
     ImportValue(node, fWaveformIntegralTime, "WaveformIntegralTime");
+    ImportValue(node, fGammaCalibrationFactors, "GammaCalibrationFactors");
+    ImportValue(node, fEplusCalibrationFactors, "EplusCalibrationFactors");
 }
 
 auto ECAL::ExportAllValue(YAML::Node& node) const -> void {
@@ -441,6 +520,8 @@ auto ECAL::ExportAllValue(YAML::Node& node) const -> void {
     ExportValue(node, fMPPCEnergyBin, "MPPCEnergyBin");
     ExportValue(node, fMPPCEfficiency, "MPPCEfficiency");
     ExportValue(node, fWaveformIntegralTime, "WaveformIntegralTime");
+    ExportValue(node, fGammaCalibrationFactors, "GammaCalibrationFactors");
+    ExportValue(node, fEplusCalibrationFactors, "EplusCalibrationFactors");
 }
 
 } // namespace MACE::Detector::Description

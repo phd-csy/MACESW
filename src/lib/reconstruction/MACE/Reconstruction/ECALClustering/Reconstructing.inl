@@ -21,6 +21,8 @@
 
 #include "Mustard/Data/Tuple.h++"
 
+#include "TRandom.h"
+
 namespace MACE::inline Reconstruction::ECALClustering {
 
 inline auto Reconstructing(int seedID,
@@ -28,7 +30,8 @@ inline auto Reconstructing(int seedID,
                            const std::unordered_map<int, std::shared_ptr<Mustard::Data::Tuple<Data::ECALSimHit>>>& hitDict,
                            double energyThreshold,
                            bool useOpticalResponse,
-                           int peCountThreshold) -> ClusterTuple {
+                           int peCountThreshold,
+                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors) -> ClusterTuple {
     ClusterTuple result;
 
     auto cluster{ClusteringBySeed(seedID, moduleList)};
@@ -51,8 +54,17 @@ inline auto Reconstructing(int seedID,
             const auto hitPE{Get<"nOptPho">(*hit)};
             if (hitPE > peCountThreshold) {
                 result.peCount += hitPE;
+                if (calibrationFactors != nullptr) {
+                    const auto a{calibrationFactors->at(moduleList.at(moduleID).typeID).first};
+                    result.adc += a * gRandom->Gaus(hitPE, 50);
+                }
             }
         }
+    }
+
+    if (useOpticalResponse and calibrationFactors != nullptr and result.peCount > 0) {
+        const auto& [clusterU, clusterV]{calibrationFactors->at(moduleList.at(seedID).typeID).second};
+        result.calibratedEnergy = clusterU * result.adc + clusterV;
     }
 
     if (result.energy != 0) {

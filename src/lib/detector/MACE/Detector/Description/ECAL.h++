@@ -32,6 +32,7 @@
 #include "gsl/gsl"
 
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace MACE::Detector::Description {
@@ -72,6 +73,8 @@ public:
     auto MPPCEfficiency() const -> const auto& { return *fMPPCEfficiency; }
 
     auto WaveformIntegralTime() const -> auto { return *fWaveformIntegralTime; }
+    auto GammaCalibrationFactors() const -> const auto& { return *fGammaCalibrationFactors; }
+    auto EplusCalibrationFactors() const -> const auto& { return *fEplusCalibrationFactors; }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -99,6 +102,8 @@ public:
     auto MPPCEfficiency(std::vector<double> val) -> void { fMPPCEfficiency = std::move(val); }
 
     auto WaveformIntegralTime(double val) { fWaveformIntegralTime = val; }
+    auto GammaCalibrationFactors(std::vector<std::pair<double, muc::array2d>> val) -> void { fGammaCalibrationFactors = std::move(val); }
+    auto EplusCalibrationFactors(std::vector<std::pair<double, muc::array2d>> val) -> void { fEplusCalibrationFactors = std::move(val); }
 
     struct ArrayInformation {
         struct Module {
@@ -145,6 +150,8 @@ private:
     Simple<std::vector<double>> fMPPCEfficiency;
 
     Simple<double> fWaveformIntegralTime;
+    Simple<std::vector<std::pair<double, muc::array2d>>> fGammaCalibrationFactors;
+    Simple<std::vector<std::pair<double, muc::array2d>>> fEplusCalibrationFactors;
 };
 
 } // namespace MACE::Detector::Description

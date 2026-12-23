@@ -77,10 +77,14 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
 
     const auto& ecal{MACE::Detector::Description::ECAL::Instance()};
     const auto& moduleList{ecal.Array().moduleList};
+    const auto& gammaCalibrationFactor{ecal.GammaCalibrationFactors()};
+    const auto& eplusCalibrationFactor{ecal.EplusCalibrationFactors()};
 
     using ECALEnergy = Mustard::Data::TupleModel<
-        Mustard::Data::Value<double, "Edep", "Energy deposition of the cluster">,
+        Mustard::Data::Value<double, "Edep", "Original energy deposition of the cluster">,
+        Mustard::Data::Value<double, "Eexp", "Calibrated energy deposition of the cluster">,
         Mustard::Data::Value<int, "PE", "Photoelectron counts of the cluster">,
+        Mustard::Data::Value<double, "ADC", "ADC response of the cluster">,
         // Mustard::Data::Value<double, "t", "Time of the track">,
         Mustard::Data::Value<muc::array3f, "Position", "Position of the cluster">,
         Mustard::Data::Value<double, "cosTheta", "Cosine of angle between the tracks">,
@@ -88,7 +92,8 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
 
     auto createEnergyTuple = [&](const std::vector<int>& potentialSeedModule,
                                  const std::unordered_map<int, std::shared_ptr<Mustard::Data::Tuple<Data::ECALSimHit>>>& hitDict,
-                                 const CLHEP::Hep3Vector& truthHitMomentum) -> std::optional<Mustard::Data::Tuple<ECALEnergy>> {
+                                 const CLHEP::Hep3Vector& truthHitMomentum,
+                                 int pdgID) -> std::optional<Mustard::Data::Tuple<ECALEnergy>> {
         Mustard::Data::Tuple<ECALEnergy> energyTuple;
 
         if (potentialSeedModule.empty()) {
@@ -99,10 +104,22 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
         const auto peCountThreshold{cli->get<int>("--pe-count-threshold")};
         const auto seedModule{potentialSeedModule.begin()};
 
-        const auto cluster{ECALClustering::Reconstructing(*seedModule, moduleList, hitDict, energyThreshold, cli["--optics"] == true, peCountThreshold)};
+        const auto* calibrationFactor{[&]() {
+            if (pdgID == -11) {
+                return &eplusCalibrationFactor;
+            }
+            if (pdgID == 22) {
+                return &gammaCalibrationFactor;
+            }
+            throw std::runtime_error{fmt::format("Unexpected primary PDGID {}", pdgID)};
+        }()};
+
+        const auto cluster{ECALClustering::Reconstructing(*seedModule, moduleList, hitDict, energyThreshold, cli["--optics"] == true, peCountThreshold, calibrationFactor)};
 
         Get<"Edep">(energyTuple) = cluster.energy;
+        Get<"Eexp">(energyTuple) = cluster.calibratedEnergy;
         Get<"PE">(energyTuple) = cluster.peCount;
+        Get<"ADC">(energyTuple) = cluster.adc;
         Get<"Position">(energyTuple) = cluster.position;
         Get<"cosTheta">(energyTuple) = cluster.position.cosTheta(truthHitMomentum);
         Get<"theta">(energyTuple) = cluster.position.theta(truthHitMomentum);
@@ -143,7 +160,8 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
                                  primaryMomentum.at(1),
                                  primaryMomentum.at(2));
 
-            auto energyTuple{createEnergyTuple(potentialSeedModule, hitDict, truthHitMomentum)};
+            const auto pdgID{Get<"PDGID">(*primary.front())};
+            auto energyTuple{createEnergyTuple(potentialSeedModule, hitDict, truthHitMomentum, pdgID)};
             if (not energyTuple) {
                 return;
             }

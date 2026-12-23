@@ -29,12 +29,16 @@
 
 #include <memory>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace MACE::inline Reconstruction::ECALClustering {
 
 struct ClusterTuple {
     double energy{};
+    double calibratedEnergy{};
     int peCount{};
+    double adc{};
     Mustard::Vector3D weightedPosition{};
     Mustard::Vector3D position{};
 };
@@ -44,7 +48,8 @@ inline auto Reconstructing(int seedID,
                            const std::unordered_map<int, std::shared_ptr<Mustard::Data::Tuple<Data::ECALSimHit>>>& hitDict,
                            double energyThreshold,
                            bool useOpticalResponse = false,
-                           int peCountThreshold = 0) -> ClusterTuple;
+                           int peCountThreshold = 0,
+                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors = nullptr) -> ClusterTuple;
 
 } // namespace MACE::inline Reconstruction::ECALClustering
 
