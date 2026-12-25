@@ -20,8 +20,9 @@
 #include "MACE/Data/SimHit.h++"
 
 #include "Mustard/Data/Tuple.h++"
+#include "Mustard/IO/PrettyLog.h++"
 
-#include "TRandom.h"
+#include <stdexcept>
 
 namespace MACE::inline Reconstruction::ECALClustering {
 
@@ -32,8 +33,12 @@ inline auto Reconstructing(int seedID,
                            bool useOpticalResponse,
                            int peCountThreshold,
                            const std::vector<std::pair<double, muc::array2d>>* calibrationFactors,
-                           double peNoiseSigma) -> ClusterTuple {
+                           const std::unordered_map<int, double>* moduleADC) -> ClusterTuple {
     ClusterTuple result;
+    const auto useADC{calibrationFactors != nullptr or moduleADC != nullptr};
+    if (useADC and not(useOpticalResponse and calibrationFactors != nullptr and moduleADC != nullptr)) {
+        Mustard::Throw<std::invalid_argument>("calibrationFactors and moduleADC must be given together, with useOpticalResponse = true");
+    }
 
     auto cluster{ClusteringBySeed(seedID, moduleList)};
     for (auto&& module : cluster) {
@@ -44,32 +49,35 @@ inline auto Reconstructing(int seedID,
         const auto& [moduleID, hit]{*hitIt};
 
         const auto energy{Get<"Edep">(*hit)};
-        if (energy < energyThreshold) {
-            continue;
+        if (useADC) {
+            // Select modules by the module ADC (in energy units) only
+            const auto adcIt{moduleADC->find(moduleID)};
+            if (adcIt == moduleADC->end()) {
+                continue;
+            }
+            const auto adc{adcIt->second};
+            if (adc < energyThreshold) {
+                continue;
+            }
+            result.peCount += Get<"nOptPho">(*hit);
+            result.adc += adc;
+        } else {
+            if (energy < energyThreshold) {
+                continue;
+            }
+            if (useOpticalResponse) {
+                const auto hitPE{Get<"nOptPho">(*hit)};
+                if (hitPE > peCountThreshold) {
+                    result.peCount += hitPE;
+                }
+            }
         }
 
         result.weightedPosition += energy * moduleList.at(moduleID).centroid;
         result.energy += energy;
-
-        if (useOpticalResponse) {
-            const auto hitPE{Get<"nOptPho">(*hit)};
-            if (calibrationFactors == nullptr) {
-                if (hitPE > peCountThreshold) {
-                    result.peCount += hitPE;
-                }
-            } else {
-                // Threshold on the module ADC, in energy units
-                const auto a{calibrationFactors->at(moduleList.at(moduleID).typeID).first};
-                const auto moduleADC{a * gRandom->Gaus(hitPE, peNoiseSigma)};
-                if (moduleADC >= energyThreshold) {
-                    result.peCount += hitPE;
-                    result.adc += moduleADC;
-                }
-            }
-        }
     }
 
-    if (useOpticalResponse and calibrationFactors != nullptr and result.adc > 0) {
+    if (useADC and result.adc > 0) {
         const auto& [clusterU, clusterV]{calibrationFactors->at(moduleList.at(seedID).typeID).second};
         result.calibratedEnergy = clusterU * result.adc + clusterV;
     }

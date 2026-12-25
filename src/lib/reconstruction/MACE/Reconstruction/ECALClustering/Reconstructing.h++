@@ -43,6 +43,13 @@ struct ClusterTuple {
     Mustard::Vector3D position{};
 };
 
+/// @brief Reconstruct the cluster around a seed module.
+/// @param calibrationFactors Per-type calibration factors {a, {U, V}}. Give together with
+///        moduleADC and useOpticalResponse = true to select modules by ADC; otherwise nullptr.
+/// @param moduleADC Module ADC (in energy units) keyed by moduleID. Modules missing from
+///        this map are treated as having no signal and are not selected.
+/// @throw std::invalid_argument if only one of calibrationFactors and moduleADC is given,
+///        or if they are given with useOpticalResponse = false.
 inline auto Reconstructing(int seedID,
                            const std::vector<MACE::Detector::Description::ECAL::ArrayInformation::Module>& moduleList,
                            const std::unordered_map<int, std::shared_ptr<Mustard::Data::Tuple<Data::ECALSimHit>>>& hitDict,
@@ -50,7 +57,7 @@ inline auto Reconstructing(int seedID,
                            bool useOpticalResponse = false,
                            int peCountThreshold = 0,
                            const std::vector<std::pair<double, muc::array2d>>* calibrationFactors = nullptr,
-                           double peNoiseSigma = 0) -> ClusterTuple;
+                           const std::unordered_map<int, double>* moduleADC = nullptr) -> ClusterTuple;
 
 } // namespace MACE::inline Reconstruction::ECALClustering
 
