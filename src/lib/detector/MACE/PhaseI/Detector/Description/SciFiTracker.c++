@@ -36,26 +36,29 @@ SciFiTracker::SciFiTracker() : // clang-format off
     DescriptionWithCacheBase{"SciFiTracker"}, // clang-format on
     // Geometry
     fBracketInnerRadius{43_mm},
-    fBracketOuterRadius{75_mm},
+    fBracketOuterRadius{65_mm},
     fSiliconeOilThickness{0.01_mm},
     fFiberCoreWidth{0.96 * 1_mm},
     fFiberCladdingWidth{1_mm},
-    fFiberLength{325.4_mm},
+    fFiberLength{400_mm},
     fSiPMLength{1.3_mm},
     fSiPMWidth{1.3_mm},
     fSiPMThickness{0.055_mm},
-    fTransverseLightGuideLength{10_mm},
     fEpoxyThickness{0.105_mm},
+    fHelicalLightGuideAngle{1.884954, 1.7, 1.370795, 0.942477},
+    fStraightLightGuideExtensionLength{60_mm},
+    fLightGuideEntryLength{140_mm, 140_mm, 140_mm, 140_mm, 120_mm, 120_mm, 110_mm, 110_mm, 100_mm, 100_mm, 100_mm, 100_mm, 80_mm, 80_mm, 80_mm, 80_mm},
+    fLightGuideCurvatureRadius{80_mm},
     fNLayer{this, 16},
-    fLayerType{this, {"Transverse", "Transverse", "LHelical", "LHelical", "Transverse", "Transverse", "RHelical", "RHelical", "Transverse", "Transverse", "LHelical", "LHelical", "Transverse", "Transverse", "RHelical", "RHelical" /**/}},
-    fLayerRadius{this, {45_mm, 46.8_mm, 48.6_mm, 50.4_mm, 52.2_mm, 54_mm, 55.8_mm, 57.6_mm, 59.4_mm, 61.2_mm, 63_mm, 64.8_mm, 66.6_mm, 68.4_mm, 70.2_mm, 72_mm /**/}},
-    fNFiberALayer{this, {140, 140, 120, 120, 160, 160, 120, 120, 180, 180, 140, 140, 180, 180, 140, 140 /**/}},
+    fLayerType{this, {"Axial", "Axial", "LHelical", "LHelical", "Axial", "Axial", "RHelical", "RHelical", "Axial", "Axial", "LHelical", "LHelical", "Axial", "Axial", "RHelical", "RHelical" /**/}},
+    fLayerRadius{this, {45_mm, 46.2_mm, 47.4_mm, 48.6_mm, 49.8_mm, 51_mm, 52.2_mm, 53.4_mm, 54.6_mm, 55.8_mm, 57_mm, 58.2_mm, 59.4_mm, 60.6_mm, 61.8_mm, 63_mm /**/}},
+    fNFiberALayer{this, {185, 185, 123, 123, 200, 200, 154, 154, 208, 208, 157, 157, 211, 211, 163, 163 /**/}},
     fLayerFiberIDRange{this, [this] { return CalculateLayerFiberIDRange(); }},
     fLayerPitch{this, [this] { return CalculateLayerPitch(); }},
     fLayerConfiguration{this, [this] { return CalculateLayerConfiguration(); }},
     fFiberMap{this, [this] { return CalculateFiberInformation(); }},
     // Optical properties
-    fScintillationYield{8000},
+    fScintillationYield{14000},
     fScintillationTimeConstant1{3_ns},
     fScintillationWavelengthBin{641.2860796, 635.2575813, 629.2290829, 623.2005846,
                                 617.1720862, 611.1435879, 605.1150895, 599.0865912, 593.0580928,
@@ -120,7 +123,7 @@ auto SciFiTracker::CalculateLayerPitch() const -> std::vector<double> {
             pitch.push_back(std::atan(fFiberLength / (2_pi * fLayerRadius->at(i))));
         } else if (fLayerType->at(i) == "RHelical") {
             pitch.push_back(-std::atan(fFiberLength / (2_pi * fLayerRadius->at(i))));
-        } else if (fLayerType->at(i) == "Transverse") {
+        } else if (fLayerType->at(i) == "Axial") {
             pitch.push_back(0);
         }
     }
@@ -183,8 +186,11 @@ auto SciFiTracker::ImportAllValue(const YAML::Node& node) -> void {
     ImportValue(node, fFiberCoreWidth, "CoreWidth");
     ImportValue(node, fFiberCladdingWidth, "CladdingWidth");
     ImportValue(node, fFiberLength, "FiberLength");
-    ImportValue(node, fTransverseLightGuideLength, "TransverseLightGuideLength");
-    ImportValue(node, fNLayer, "LayerNumber");
+    ImportValue(node, fHelicalLightGuideAngle, "HelicalLightGuideAngle");
+    ImportValue(node, fStraightLightGuideExtensionLength, "StraightLightGuideExtensionLength");
+    ImportValue(node, fLightGuideEntryLength, "LightGuideEntryLength");
+    ImportValue(node, fLightGuideCurvatureRadius, "LightGuideCurvatureRadius");
+    ImportValue(node, fNLayer, "NLayer");
     ImportValue(node, fLayerType, "LayerType");
     ImportValue(node, fLayerRadius, "LayerRadius");
     ImportValue(node, fNFiberALayer, "FiberNumberALayer");
@@ -218,7 +224,10 @@ auto SciFiTracker::ExportAllValue(YAML::Node& node) const -> void {
     ExportValue(node, fFiberCoreWidth, "CoreWidth");
     ExportValue(node, fFiberCladdingWidth, "CladdingWidth");
     ExportValue(node, fFiberLength, "FiberLength");
-    ExportValue(node, fTransverseLightGuideLength, "TransverseLightGuideLength");
+    ExportValue(node, fHelicalLightGuideAngle, "HelicalLightGuideAngle");
+    ExportValue(node, fStraightLightGuideExtensionLength, "StraightLightGuideExtensionLength");
+    ExportValue(node, fLightGuideEntryLength, "LightGuideEntryLength");
+    ExportValue(node, fLightGuideCurvatureRadius, "LightGuideCurvatureRadius");
     ExportValue(node, fNLayer, "NLayer");
     ExportValue(node, fLayerType, "LayerType");
     ExportValue(node, fLayerRadius, "LayerRadius");

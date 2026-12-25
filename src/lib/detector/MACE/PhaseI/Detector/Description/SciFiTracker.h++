@@ -47,7 +47,10 @@ public:
     auto FiberCoreWidth() const -> auto { return fFiberCoreWidth; }
     auto FiberCladdingWidth() const -> auto { return fFiberCladdingWidth; }
     auto FiberLength() const -> auto { return fFiberLength; }
-    auto TransverseLightGuideLength() const -> auto { return fTransverseLightGuideLength; }
+    auto HelicalLightGuideAngle() const -> auto { return fHelicalLightGuideAngle; }
+    auto StraightLightGuideExtensionLength() const -> auto { return fStraightLightGuideExtensionLength; }
+    auto LightGuideEntryLength() const -> auto { return fLightGuideEntryLength; }
+    auto LightGuideCurvatureRadius() const -> auto { return fLightGuideCurvatureRadius; }
     auto DetectorLayerConfiguration() const -> const auto& { return *fLayerConfiguration; }
     auto DetectorFiberInformation() const -> const auto& { return *fFiberMap; }
     auto NLayer() const -> auto { return *fNLayer; }
@@ -57,6 +60,7 @@ public:
     auto NFiberALayer() const -> const auto& { return fNFiberALayer; }
     // Optical properties
     auto ScintillationTimeConstant1() const -> auto { return fScintillationTimeConstant1; }
+    auto ScintillationYield() const -> auto { return fScintillationYield; }
     auto ScintillationWaveLengthBin() const -> const auto& { return fScintillationWavelengthBin; }
     auto ScintillationComponent1() const -> const auto& { return fScintillationComponent1; }
     auto SiPMEnergyBin() const -> const auto& { return fSiPMEnergyBin; }
@@ -82,7 +86,11 @@ public:
     auto FiberCoreRadius(double val) -> void { fFiberCoreWidth = val; }
     auto FiberCladdingRadius(double val) -> void { fFiberCladdingWidth = val; }
     auto FiberLength(double val) -> void { fFiberLength = val; }
-    auto TransverseLightGuideLength(double val) -> void { fTransverseLightGuideLength = val; }
+    auto HelicalLightGuideAngle(std::vector<double> val) -> void { fHelicalLightGuideAngle = std::move(val); }
+    auto StraightLightGuideExtensionLength(double val) -> void { fStraightLightGuideExtensionLength = val; }
+    auto LightGuideEntryLength(std::vector<double> val) -> void { fLightGuideEntryLength = std::move(val); }
+    auto LightGuideCurvatureRadius(double val) -> void { fLightGuideCurvatureRadius = val; }
+    auto ScintillationYield(double val) -> void { fScintillationYield = val; }
     auto ScintillationTimeConstant1(double val) -> void { fScintillationTimeConstant1 = val; }
     auto NLayer(int val) -> void { fNLayer = val; }
     auto LayerType(std::vector<std::string> val) -> void { fLayerType = std::move(val); }
@@ -138,8 +146,11 @@ private:
     double fSiPMLength;
     double fSiPMWidth;
     double fSiPMThickness;
-    double fTransverseLightGuideLength;
     double fEpoxyThickness;
+    std::vector<double> fHelicalLightGuideAngle;
+    double fStraightLightGuideExtensionLength;
+    std::vector<double> fLightGuideEntryLength;
+    double fLightGuideCurvatureRadius;
 
 private:
     auto CalculateLayerConfiguration() const -> std::vector<LayerConfiguration>;
