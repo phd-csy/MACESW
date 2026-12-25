@@ -31,7 +31,8 @@ inline auto Reconstructing(int seedID,
                            double energyThreshold,
                            bool useOpticalResponse,
                            int peCountThreshold,
-                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors) -> ClusterTuple {
+                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors,
+                           double peNoiseSigma) -> ClusterTuple {
     ClusterTuple result;
 
     auto cluster{ClusteringBySeed(seedID, moduleList)};
@@ -52,17 +53,23 @@ inline auto Reconstructing(int seedID,
 
         if (useOpticalResponse) {
             const auto hitPE{Get<"nOptPho">(*hit)};
-            if (hitPE > peCountThreshold) {
-                result.peCount += hitPE;
-                if (calibrationFactors != nullptr) {
-                    const auto a{calibrationFactors->at(moduleList.at(moduleID).typeID).first};
-                    result.adc += a * gRandom->Gaus(hitPE, 50);
+            if (calibrationFactors == nullptr) {
+                if (hitPE > peCountThreshold) {
+                    result.peCount += hitPE;
+                }
+            } else {
+                // Threshold on the module ADC, in energy units
+                const auto a{calibrationFactors->at(moduleList.at(moduleID).typeID).first};
+                const auto moduleADC{a * gRandom->Gaus(hitPE, peNoiseSigma)};
+                if (moduleADC >= energyThreshold) {
+                    result.peCount += hitPE;
+                    result.adc += moduleADC;
                 }
             }
         }
     }
 
-    if (useOpticalResponse and calibrationFactors != nullptr and result.peCount > 0) {
+    if (useOpticalResponse and calibrationFactors != nullptr and result.adc > 0) {
         const auto& [clusterU, clusterV]{calibrationFactors->at(moduleList.at(seedID).typeID).second};
         result.calibratedEnergy = clusterU * result.adc + clusterV;
     }

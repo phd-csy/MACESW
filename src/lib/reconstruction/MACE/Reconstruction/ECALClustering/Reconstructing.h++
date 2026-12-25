@@ -49,7 +49,8 @@ inline auto Reconstructing(int seedID,
                            double energyThreshold,
                            bool useOpticalResponse = false,
                            int peCountThreshold = 0,
-                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors = nullptr) -> ClusterTuple;
+                           const std::vector<std::pair<double, muc::array2d>>* calibrationFactors = nullptr,
+                           double peNoiseSigma = 0) -> ClusterTuple;
 
 } // namespace MACE::inline Reconstruction::ECALClustering
 

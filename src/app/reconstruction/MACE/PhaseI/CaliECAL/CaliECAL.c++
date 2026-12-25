@@ -24,7 +24,7 @@
 #include "MACE/PhaseI/Detector/Description/UsePhaseIDefault.h++"
 #include "MACE/Reconstruction/ECALClustering/Reconstructing.h++"
 
-#include "Mustard/CLI/BasicCLI.h++"
+#include "Mustard/CLI/MonteCarloCLI.h++"
 #include "Mustard/CLI/Module/DetectorDescriptionModule.h++"
 #include "Mustard/Data/Output.h++"
 #include "Mustard/Data/SeqProcessor.h++"
@@ -36,6 +36,7 @@
 #include "Mustard/Parallel/ProcessSpecificPath.h++"
 #include "Mustard/Utility/LiteralUnit.h++"
 #include "Mustard/Utility/MathConstant.h++"
+#include "Mustard/Utility/UseXoshiro.h++"
 
 #include "CLHEP/Vector/ThreeVector.h"
 
@@ -48,7 +49,11 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace MACE::PhaseI::CaliECAL {
 
@@ -60,18 +65,20 @@ using namespace Mustard::MathConstant;
 using namespace std::literals;
 
 auto CaliECAL::Main(int argc, char* argv[]) const -> int {
-    Mustard::CLI::BasicCLI<Mustard::CLI::DetectorDescriptionModule<MACE::Detector::Description::ECAL>> cli;
+    Mustard::CLI::MonteCarloCLI<Mustard::CLI::DetectorDescriptionModule<MACE::Detector::Description::ECAL>> cli;
     cli->add_argument("input").help("Input file path(s).").nargs(argparse::nargs_pattern::at_least_one);
     cli->add_argument("-p", "--input-primary-vertex-tree").help("Input primary vertex tree name.").default_value("G4Run0/SimPrimaryVertex"s).required().nargs(1);
     cli->add_argument("-t", "--input-ecal-hit-tree").help("Input ECAL hit tree name.").default_value("G4Run0/ECALSimHit"s).required().nargs(1);
     cli->add_argument("-o", "--output").help("Output file path.").required().nargs(1);
     cli->add_argument("-r", "--output-tree").help("Output tree name.").default_value("G4Run0/CaliECAL"s).required().nargs(1);
     cli->add_argument("-m", "--output-mode").help("Output file creation mode.").default_value("NEW"s).required().nargs(1);
-    cli->add_argument("-e", "--energy-threshold").help("Energy threshold for clustering.").default_value(50_keV).required().nargs(1);
-    cli->add_argument("-c", "--pe-count-threshold").help("Photoelectron count threshold for clustering.").default_value(3).required().nargs(1);
+    cli->add_argument("-e", "--energy-threshold").help("Per-module energy threshold for clustering. Applied to the true Edep, and also to the module ADC when calibration factors are used (--optics with e+ or gamma primary).").default_value(50_keV).required().nargs(1).scan<'g', double>();
+    cli->add_argument("-c", "--pe-count-threshold").help("Per-module photoelectron threshold for clustering, applied to the true PE. Used with --optics only when no calibration factors apply.").default_value(3).required().nargs(1).scan<'i', int>();
     cli->add_argument("--optics").help("Use optical response.").flag();
+    cli->add_argument("--pe-noise").help("Gaussian sigma (in photoelectrons) of the per-module noise added before ADC conversion (with --optics).").default_value(50.).required().nargs(1).scan<'g', double>();
 
     Mustard::Env::BasicEnv env{argc, argv, cli};
+    Mustard::UseXoshiro<256> random{cli};
     Detector::Description::UsePhaseIDefault();
     cli.DetectorDescriptionIOIfFlagged();
 
@@ -79,12 +86,29 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
     const auto& moduleList{ecal.Array().moduleList};
     const auto& gammaCalibrationFactor{ecal.GammaCalibrationFactors()};
     const auto& eplusCalibrationFactor{ecal.EplusCalibrationFactors()};
+    const auto useOptics{cli["--optics"] == true};
+    const auto peNoiseSigma{cli->get<double>("--pe-noise")};
+
+    if (useOptics) {
+        int nModuleType{};
+        for (auto&& module : moduleList) {
+            nModuleType = std::max(nModuleType, module.typeID + 1);
+        }
+        const auto checkFactorSize{[&](const auto& factors, std::string_view name) {
+            if (std::ssize(factors) != nModuleType) {
+                Mustard::Throw<std::runtime_error>(fmt::format("ECAL {} has {} entries, but the ECAL geometry has {} module types", name, std::ssize(factors), nModuleType));
+            }
+        }};
+        checkFactorSize(gammaCalibrationFactor, "GammaCalibrationFactors");
+        checkFactorSize(eplusCalibrationFactor, "EplusCalibrationFactors");
+    }
+    std::unordered_set<int> warnedPDGID;
 
     using ECALEnergy = Mustard::Data::TupleModel<
         Mustard::Data::Value<double, "Edep", "Original energy deposition of the cluster">,
-        Mustard::Data::Value<double, "Eexp", "Calibrated energy deposition of the cluster">,
+        Mustard::Data::Value<double, "Eexp", "Calibrated incident energy of the cluster, U * ADC + V, in MeV (with --optics, e+ or gamma primary only)">,
         Mustard::Data::Value<int, "PE", "Photoelectron counts of the cluster">,
-        Mustard::Data::Value<double, "ADC", "ADC response of the cluster">,
+        Mustard::Data::Value<double, "ADC", "Sum of a * PE over the cluster modules, in MeV (with --optics, e+ or gamma primary only)">,
         // Mustard::Data::Value<double, "t", "Time of the track">,
         Mustard::Data::Value<muc::array3f, "Position", "Position of the cluster">,
         Mustard::Data::Value<double, "cosTheta", "Cosine of angle between the tracks">,
@@ -104,17 +128,23 @@ auto CaliECAL::Main(int argc, char* argv[]) const -> int {
         const auto peCountThreshold{cli->get<int>("--pe-count-threshold")};
         const auto seedModule{potentialSeedModule.begin()};
 
-        const auto* calibrationFactor{[&]() {
+        const auto* calibrationFactor{[&]() -> const std::vector<std::pair<double, muc::array2d>>* {
+            if (not useOptics) {
+                return nullptr;
+            }
             if (pdgID == -11) {
                 return &eplusCalibrationFactor;
             }
             if (pdgID == 22) {
                 return &gammaCalibrationFactor;
             }
-            throw std::runtime_error{fmt::format("Unexpected primary PDGID {}", pdgID)};
+            if (warnedPDGID.insert(pdgID).second) {
+                Mustard::PrintWarning(fmt::format("No ECAL calibration factors for primary PDGID {}, ADC and Eexp are left as 0", pdgID));
+            }
+            return nullptr;
         }()};
 
-        const auto cluster{ECALClustering::Reconstructing(*seedModule, moduleList, hitDict, energyThreshold, cli["--optics"] == true, peCountThreshold, calibrationFactor)};
+        const auto cluster{ECALClustering::Reconstructing(*seedModule, moduleList, hitDict, energyThreshold, useOptics, peCountThreshold, calibrationFactor, peNoiseSigma)};
 
         Get<"Edep">(energyTuple) = cluster.energy;
         Get<"Eexp">(energyTuple) = cluster.calibratedEnergy;
